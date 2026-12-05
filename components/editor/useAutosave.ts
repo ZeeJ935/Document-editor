@@ -79,5 +79,7 @@ export function useAutosave(docId: string) {
     [],
   );
 
-  return { status, schedule, flush, retry, saveNow };
+  const discard = useCallback(() => queueRef.current?.discard(), []);
+
+  return { status, schedule, flush, retry, saveNow, discard };
 }

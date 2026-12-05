@@ -228,4 +228,14 @@ describe("createSaveQueue", () => {
     queue.dispose();
     await expect(done).resolves.toBe("failed");
   });
+
+  it("discard() drops the pending edit so a later flush sends nothing", async () => {
+    const { queue, send } = setup();
+    queue.schedule("unwanted");
+    queue.discard();
+    queue.flush();
+    await vi.advanceTimersByTimeAsync(2000);
+    expect(send).not.toHaveBeenCalled();
+    expect(queue.hasUnsavedChanges()).toBe(false);
+  });
 });

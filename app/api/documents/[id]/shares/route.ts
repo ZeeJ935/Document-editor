@@ -20,10 +20,7 @@ export const GET = handle(async (_req: Request, ctx: Ctx) => {
   if (!found) return notFound();
   if (!can(found.role, "share")) return forbidden();
 
-  const [owner, members] = await Promise.all([
-    getUserById(found.doc.ownerId),
-    listMembers(id),
-  ]);
+  const [owner, members] = await Promise.all([getUserById(found.doc.ownerId), listMembers(id)]);
   return Response.json({ owner, members });
 });
 

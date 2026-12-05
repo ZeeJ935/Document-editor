@@ -2,6 +2,7 @@ import Link from "next/link";
 import { redirect } from "next/navigation";
 import { DeleteDocumentButton } from "@/components/DeleteDocumentButton";
 import { Header } from "@/components/Header";
+import { ImportButton } from "@/components/ImportButton";
 import { NewDocumentButton } from "@/components/NewDocumentButton";
 import { RoleBadge } from "@/components/RoleBadge";
 import { getCurrentUser } from "@/lib/auth/session";
@@ -25,7 +26,12 @@ export default async function Dashboard({ searchParams }: PageProps<"/">) {
       <main className="mx-auto w-full max-w-4xl flex-1 p-6">
         <div className="flex flex-wrap items-start justify-between gap-4">
           <h1 className="text-2xl font-semibold tracking-tight">Documents</h1>
-          {(tab === "shared" || owned.length > 0) && <NewDocumentButton />}
+          {(tab === "shared" || owned.length > 0) && (
+            <div className="flex flex-wrap items-start gap-3">
+              <ImportButton />
+              <NewDocumentButton />
+            </div>
+          )}
         </div>
 
         <nav
@@ -46,7 +52,12 @@ export default async function Dashboard({ searchParams }: PageProps<"/">) {
             <EmptyState
               title="No documents yet"
               body="Create your first document to get started."
-              action={<NewDocumentButton />}
+              action={
+                <div className="flex flex-wrap items-start justify-center gap-3">
+                  <NewDocumentButton />
+                  <ImportButton />
+                </div>
+              }
             />
           ) : (
             <ul className="divide-y divide-zinc-200 dark:divide-zinc-800">

@@ -26,6 +26,8 @@ export type SaveQueue<T> = {
   /** Flush and resolve once nothing is pending or in flight (or the save failed). */
   saveNow: () => Promise<SaveOutcome>;
   hasUnsavedChanges: () => boolean;
+  /** Drop the pending edit (the user chose to leave without it); an in-flight save still ends. */
+  discard: () => void;
   dispose: () => void;
 };
 
@@ -121,6 +123,10 @@ export function createSaveQueue<T>({
       return done;
     },
     hasUnsavedChanges: () => !blocked && (pending !== null || inFlight),
+    discard() {
+      clearTimer();
+      pending = null;
+    },
     dispose() {
       clearTimer();
       // Nobody is left to wait for an unmounted editor's save; don't leave promises hanging.

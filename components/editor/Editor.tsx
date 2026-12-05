@@ -1,8 +1,8 @@
 "use client";
 
 import { EditorContent, useEditor, type JSONContent } from "@tiptap/react";
-import Link from "next/link";
 import { useEffect } from "react";
+import { GuardedLink } from "@/components/GuardedLink";
 import { editorExtensions } from "@/lib/editor/extensions";
 import { useDocSession } from "./DocSession";
 import { SaveStatus } from "./SaveStatus";
@@ -11,7 +11,7 @@ import { Toolbar } from "./Toolbar";
 type Props = { initialContent: JSONContent; canEdit: boolean };
 
 export function Editor({ initialContent, canEdit }: Props) {
-  const { status, schedule, flush, retry } = useDocSession();
+  const { status, schedule, flush, retry, leaving } = useDocSession();
   const blocked = status.state === "blocked" ? status : null;
   // Declarative so Tiptap's option refresh on re-render keeps the attributes in sync.
   const readOnly = !canEdit || blocked !== null;
@@ -44,12 +44,12 @@ export function Editor({ initialContent, canEdit }: Props) {
     onBlur: () => flush(),
   });
 
-  // A save was rejected because access changed: lock the editor so nothing else is typed that
-  // could never be saved.
+  // Lock the editor when a save was rejected because access changed (nothing typed could ever
+  // be saved), and while saving before leaving (a keystroke then would miss that save).
+  const editable = canEdit && !blocked && !leaving;
   useEffect(() => {
-    if (!editor || !blocked) return;
-    editor.setEditable(false);
-  }, [editor, blocked]);
+    if (editor && editor.isEditable !== editable) editor.setEditable(editable);
+  }, [editor, editable]);
 
   return (
     <div className="mt-4">
@@ -61,12 +61,12 @@ export function Editor({ initialContent, canEdit }: Props) {
           <span>{blocked.message} Your latest change wasn&apos;t saved.</span>
           {/* 404 means the doc is gone for this user; reloading would only show the 404 page. */}
           {blocked.reason === "no-access" ? (
-            <Link
+            <GuardedLink
               href="/"
               className="font-medium underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-red-600"
             >
               Back to all documents
-            </Link>
+            </GuardedLink>
           ) : (
             <button
               type="button"

@@ -1,0 +1,7 @@
+Sample plain-text document
+
+Each block separated by a blank line becomes its own paragraph.
+A single line break inside a block
+becomes a line break in the same paragraph.
+
+Markup such as <b>this</b> or **this** stays literal text in a .txt import.
