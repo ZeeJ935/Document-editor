@@ -24,9 +24,8 @@ describe("updateDocumentSchema", () => {
 
   it("accepts a title-only or content-only update", () => {
     expect(updateDocumentSchema.safeParse({ title: "New" }).success).toBe(true);
-    expect(updateDocumentSchema.safeParse({ content: { type: "doc", content: [] } }).success).toBe(
-      true,
-    );
+    const content = { type: "doc", content: [{ type: "paragraph" }] };
+    expect(updateDocumentSchema.safeParse({ content }).success).toBe(true);
   });
 
   it("rejects content that is not a Tiptap doc", () => {
@@ -34,8 +33,21 @@ describe("updateDocumentSchema", () => {
     expect(updateDocumentSchema.safeParse({ content: "<p>html</p>" }).success).toBe(false);
   });
 
+  it("rejects content the editor schema doesn't support", () => {
+    const content = { type: "doc", content: [{ type: "table" }] };
+    const result = updateDocumentSchema.safeParse({ content });
+    expect(result.success).toBe(false);
+    expect(result.error?.issues[0]?.message).toBe("Content contains unsupported formatting");
+  });
+
   it("keeps nested content intact", () => {
-    const content = { type: "doc", content: [{ type: "paragraph", attrs: { x: 1 } }] };
+    const content = {
+      type: "doc",
+      content: [
+        { type: "heading", attrs: { level: 2 }, content: [{ type: "text", text: "Hi" }] },
+        { type: "paragraph", content: [{ type: "text", text: "b", marks: [{ type: "bold" }] }] },
+      ],
+    };
     expect(updateDocumentSchema.parse({ content }).content).toEqual(content);
   });
 });
