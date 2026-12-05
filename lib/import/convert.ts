@@ -5,6 +5,7 @@ import { generateJSON } from "@tiptap/html/server";
 import mammoth from "mammoth";
 import { marked } from "marked";
 import { editorExtensions } from "@/lib/editor/extensions";
+import { MAX_JSON_BYTES } from "@/lib/http";
 import { isValidDocContent } from "@/lib/editor/validate";
 import { titleSchema } from "@/lib/validation";
 import { baseName, checkImportFile, extensionOf, type ImportErrorCode } from "./rules";
@@ -22,6 +23,10 @@ export class ImportError extends Error {
 const FALLBACK_TITLE = "Untitled document";
 // The 2 MB cap is on the compressed .docx; this caps what it may expand to (zip-bomb guard).
 export const MAX_DOCX_UNCOMPRESSED_BYTES = 20 * 1024 * 1024;
+// Converted JSON is larger than the source text, and every later autosave goes through the
+// 1 MB request cap. Leave headroom for the request wrapper and the user's own edits, so an
+// imported doc can always be saved.
+export const MAX_IMPORTED_CONTENT_BYTES = MAX_JSON_BYTES - 128 * 1024;
 
 // Postgres text/jsonb reject NUL, and other control characters have no place in text.
 // (\t, \n and \r are kept; the caller normalises line endings.)
@@ -144,6 +149,12 @@ export async function fileToDocument({
   }
   if (!isValidDocContent(content)) {
     throw new ImportError("VALIDATION_ERROR", "The file couldn't be converted to a document.");
+  }
+  if (Buffer.byteLength(JSON.stringify(content)) > MAX_IMPORTED_CONTENT_BYTES) {
+    throw new ImportError(
+      "PAYLOAD_TOO_LARGE",
+      "This file has too much content to edit here. Try splitting it into smaller files.",
+    );
   }
   return { title: titleFromFilename(filename), content };
 }

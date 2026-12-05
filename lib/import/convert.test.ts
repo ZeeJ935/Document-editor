@@ -168,6 +168,13 @@ describe("rejections", () => {
     expect(checkImportFile("ok.txt", MAX_IMPORT_BYTES)).toBeNull();
   });
 
+  it("under 2 MB but too big once converted → PAYLOAD_TOO_LARGE (so it stays saveable)", async () => {
+    // ~1.2 MB of short lines: fine as a file, but each line becomes a JSON node.
+    const text = "word word\n".repeat(120_000);
+    expect(bytes(text).byteLength).toBeLessThan(MAX_IMPORT_BYTES);
+    expect((await rejection(convert("long.txt", text))).code).toBe("PAYLOAD_TOO_LARGE");
+  });
+
   it("checks type before size, so a huge .pdf reports the type", () => {
     expect(checkImportFile("huge.pdf", MAX_IMPORT_BYTES * 2)?.code).toBe("UNSUPPORTED_FILE");
   });

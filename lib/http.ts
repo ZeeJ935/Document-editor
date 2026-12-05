@@ -16,7 +16,8 @@ export class BadRequestError extends Error {}
 export class PayloadTooLargeError extends Error {}
 
 // Generous for rich-text JSON, well under Vercel's 4.5 MB function body limit.
-const MAX_JSON_BYTES = 1024 * 1024;
+// Shared with import so a converted file is never too big to save afterwards.
+export const MAX_JSON_BYTES = 1024 * 1024;
 
 // Empty body → {} so optional-body endpoints (create) work; malformed JSON → 400, not a 500.
 export async function readJson(req: Request): Promise<unknown> {
