@@ -1,48 +1,71 @@
 "use client";
 
+import { Ellipsis, Trash } from "lucide-react";
 import { useRouter } from "next/navigation";
-import { useState } from "react";
+import { useRef, useState } from "react";
+import { toast } from "sonner";
 import { apiErrorMessage } from "@/lib/api-client";
+import { buttonClass } from "./ui/button";
+import { ConfirmDialog } from "./ui/ConfirmDialog";
+import { closeMenuOf, Menu, menuItemClass } from "./ui/Menu";
 
+/** The owner's "⋯" row menu on the dashboard: Delete, behind a confirm dialog. */
 export function DeleteDocumentButton({ id, title }: { id: string; title: string }) {
   const router = useRouter();
   const [pending, setPending] = useState(false);
-  const [error, setError] = useState<string | null>(null);
+  const [confirming, setConfirming] = useState(false);
+  const triggerRef = useRef<HTMLButtonElement>(null);
 
   async function remove() {
-    if (!window.confirm(`Delete "${title}"? This can't be undone.`)) return;
+    setConfirming(false);
     setPending(true);
-    setError(null);
     try {
       const res = await fetch(`/api/documents/${id}`, { method: "DELETE" });
       if (!res.ok) {
-        setError(await apiErrorMessage(res));
+        toast.error(await apiErrorMessage(res));
         return;
       }
+      toast.success(`Deleted “${title}”`);
       router.refresh();
     } catch {
-      setError("Network error. Check your connection and try again.");
+      toast.error("Network error. Check your connection and try again.");
     } finally {
       setPending(false);
     }
   }
 
   return (
-    <span className="flex items-center gap-2">
-      {error && (
-        <span role="alert" className="text-xs text-red-600 dark:text-red-400">
-          {error}
-        </span>
-      )}
-      <button
-        type="button"
-        onClick={remove}
-        disabled={pending}
-        aria-label={pending ? `Deleting ${title}` : `Delete ${title}`}
-        className="rounded-md px-2 py-1 text-sm text-red-600 hover:bg-red-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-red-600 disabled:opacity-60 dark:text-red-400 dark:hover:bg-red-950"
+    <>
+      <Menu
+        triggerLabel={pending ? `Deleting ${title}` : `More actions for ${title}`}
+        triggerClassName={buttonClass("ghost", "icon")}
+        trigger={<Ellipsis aria-hidden className="size-4" />}
+        width="w-44"
+        triggerRef={triggerRef}
       >
-        {pending ? "Deleting…" : "Delete"}
-      </button>
-    </span>
+        <button
+          type="button"
+          disabled={pending}
+          onClick={(e) => {
+            closeMenuOf(e.currentTarget);
+            setConfirming(true);
+          }}
+          className={`${menuItemClass} text-red-700 hover:bg-red-50`}
+          aria-label={`Delete ${title}`}
+        >
+          <Trash aria-hidden className="size-4" />
+          Delete
+        </button>
+      </Menu>
+      <ConfirmDialog
+        open={confirming}
+        title={`Delete “${title}”?`}
+        body="This permanently deletes the document for everyone it's shared with. This can't be undone."
+        confirmLabel="Delete"
+        onConfirm={() => void remove()}
+        onClose={() => setConfirming(false)}
+        returnFocusRef={triggerRef}
+      />
+    </>
   );
 }

@@ -1,22 +1,16 @@
 import type { PublicUser } from "@/lib/users";
-import { Avatar } from "./Avatar";
 import { GuardedLink } from "./GuardedLink";
-import { SwitchUserButton } from "./SwitchUserButton";
+import { LogoMark } from "./LogoMark";
+import { UserMenu } from "./UserMenu";
 
 export function Header({ user }: { user: PublicUser }) {
   return (
-    <header className="flex items-center justify-between border-b border-zinc-200 px-6 py-3 dark:border-zinc-800">
-      <GuardedLink
-        href="/"
-        className="text-lg font-semibold tracking-tight focus-visible:outline-2 focus-visible:outline-blue-600"
-      >
+    <header className="sticky top-0 z-20 flex h-14 shrink-0 items-center justify-between border-b border-border bg-surface px-6">
+      <GuardedLink href="/" className="flex items-center gap-2.5 rounded-control font-semibold">
+        <LogoMark />
         Ajaia Docs
       </GuardedLink>
-      <div className="flex items-center gap-3">
-        <Avatar name={user.name} />
-        <span className="hidden text-sm sm:inline">{user.name}</span>
-        <SwitchUserButton />
-      </div>
+      <UserMenu user={user} />
     </header>
   );
 }

@@ -28,6 +28,8 @@ Try it with the samples:
 - Mock auth: the sign-in cookie is shared across tabs, so switching user in one tab makes other open tabs save as the new user. Sessions have no server-side expiry or revocation (the cookie lasts 7 days).
 - A corrupt `.docx` may be reported as "too large" instead of "not a valid .docx".
 - Re-running the seed after renaming a seeded document creates a duplicate, and resets demo share roles.
+- The access avatars in the editor's top bar show access as of page load. They refresh after you change sharing in the dialog, but not when someone else changes it.
+- Light theme only (no dark mode).
 - The PATCH rule (title needs owner, content needs editor) is tested at the access-matrix level, not with a route-level test.
 
 ## Getting Started

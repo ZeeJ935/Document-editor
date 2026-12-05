@@ -1,29 +1,84 @@
 @import "tailwindcss";
 @plugin "@tailwindcss/typography";
 
-:root {
-  --background: #ffffff;
-  --foreground: #171717;
-}
-
+/* Design tokens. Components use these names, never raw palette values or hex, so the look can
+   be tuned here. One accent (indigo) for primary actions, focus and active states; semantic
+   green/amber/red only for status. */
 @theme inline {
-  --color-background: var(--background);
-  --color-foreground: var(--foreground);
-  --font-sans: var(--font-geist-sans);
-  --font-mono: var(--font-geist-mono);
+  --font-sans: var(--font-geist-sans), ui-sans-serif, system-ui, sans-serif;
+
+  --color-accent-50: var(--color-indigo-50);
+  --color-accent-100: var(--color-indigo-100);
+  --color-accent-600: var(--color-indigo-600);
+  --color-accent-700: var(--color-indigo-700);
+
+  --color-surface: var(--color-white);
+  --color-canvas: var(--color-zinc-100);
+  --color-subtle: var(--color-zinc-50);
+  --color-border: var(--color-zinc-200);
+  --color-border-strong: var(--color-zinc-300);
+  --color-fg: var(--color-zinc-900);
+  --color-fg-secondary: var(--color-zinc-600);
+  --color-muted: var(--color-zinc-500);
+  --color-border-hover: var(--color-zinc-400);
+  --color-overlay: color-mix(in oklab, var(--color-zinc-900) 40%, transparent);
+  --color-tooltip: var(--color-zinc-900);
+
+  --radius-control: 8px;
+  --radius-card: 12px;
+
+  --shadow-card: var(--shadow-sm);
+  --shadow-dialog: var(--shadow-lg);
+
+  --default-transition-duration: 150ms;
+  --default-transition-timing-function: cubic-bezier(0, 0, 0.2, 1);
 }
 
-@media (prefers-color-scheme: dark) {
-  :root {
-    --background: #0a0a0a;
-    --foreground: #ededed;
+@layer base {
+  /* 14px UI text on body (not html), so rem-based spacing keeps its 16px scale. */
+  body {
+    font-size: 14px;
+    background: var(--color-surface);
+    color: var(--color-fg);
+    font-family: var(--font-sans);
+  }
+
+  /* One focus style for every interactive element. */
+  :focus-visible {
+    outline: 2px solid var(--color-accent-600);
+    outline-offset: 2px;
   }
 }
 
-body {
-  background: var(--background);
-  color: var(--foreground);
-  font-family: Arial, Helvetica, sans-serif;
+/* Top-layer surfaces (native <dialog>, popover menus) get the same quiet open motion. */
+@layer components {
+  .fade-in {
+    animation: fade-in 150ms cubic-bezier(0, 0, 0.2, 1);
+  }
+
+  /* CSS-only tooltip: put .tooltip inside a `group relative` parent. */
+  .tooltip {
+    @apply pointer-events-none absolute top-full left-1/2 z-30 mt-1.5 -translate-x-1/2 rounded-md bg-tooltip px-2 py-1 text-xs whitespace-nowrap text-white opacity-0 transition-opacity;
+  }
+  .group:hover > .tooltip,
+  .group:focus-visible > .tooltip {
+    @apply opacity-100;
+  }
+
+}
+
+
+@keyframes fade-in {
+  from {
+    opacity: 0;
+    transform: translateY(4px);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .fade-in {
+    animation: none;
+  }
 }
 
 /* Placeholder for an empty document without an extra extension: ProseMirror renders an empty
@@ -34,5 +89,50 @@ body {
   float: left;
   height: 0;
   pointer-events: none;
-  color: var(--color-zinc-400);
+  color: var(--color-muted);
+}
+
+/* Document typography (the page is the hero): 16px / 1.7 body, calm heading scale.
+   Unlayered on purpose: the typography plugin lives in the utilities layer, which would
+   otherwise win over these overrides. */
+.doc-prose {
+  font-size: 16px;
+  line-height: 1.7;
+  caret-color: var(--color-accent-600);
+}
+.doc-prose ::selection {
+  background: var(--color-accent-100);
+}
+.doc-prose p {
+  margin-block: 0.75em;
+}
+.doc-prose h1 {
+  font-size: 30px;
+  font-weight: 600;
+  line-height: 1.25;
+  margin-block: 0.6em 0.4em;
+}
+.doc-prose h2 {
+  font-size: 22px;
+  font-weight: 600;
+  line-height: 1.3;
+  margin-block: 1.2em 0.4em;
+}
+.doc-prose h3 {
+  font-size: 18px;
+  font-weight: 600;
+  line-height: 1.4;
+  margin-block: 1em 0.3em;
+}
+.doc-prose :is(ul, ol) {
+  margin-block: 0.5em;
+}
+.doc-prose li {
+  margin-block: 0.2em;
+}
+.doc-prose li > p {
+  margin-block: 0;
+}
+.doc-prose > :first-child {
+  margin-top: 0;
 }

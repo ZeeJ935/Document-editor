@@ -48,7 +48,7 @@ export function TitleEditor({ docId, initialTitle }: { docId: string; initialTit
   }
 
   return (
-    <div className="min-w-0 flex-1">
+    <div className="relative min-w-0">
       <input
         value={value}
         onChange={(e) => setValue(e.target.value)}
@@ -76,14 +76,20 @@ export function TitleEditor({ docId, initialTitle }: { docId: string; initialTit
         aria-busy={saving}
         // One rename at a time, so a late failure can't roll back a newer success.
         readOnly={saving}
-        className="-mx-1 w-full truncate rounded bg-transparent px-1 text-2xl font-semibold tracking-tight hover:bg-zinc-100 focus:bg-transparent focus-visible:outline-2 focus-visible:outline-blue-600 aria-invalid:outline-2 aria-invalid:outline-red-600 dark:hover:bg-zinc-900"
+        className="field-sizing-content max-w-full min-w-24 truncate rounded-md border border-transparent bg-transparent px-1.5 py-0.5 text-base font-semibold transition-colors hover:border-border focus:border-border focus:bg-surface focus-visible:outline-2 focus-visible:outline-accent-600 aria-invalid:border-red-500 aria-invalid:outline-red-600"
       />
       {error && (
-        <p id={errorId} role="alert" className="mt-1 text-sm text-red-600 dark:text-red-400">
+        <p
+          id={errorId}
+          role="alert"
+          className="absolute top-full left-0 z-30 mt-1 rounded-md bg-red-50 px-2 py-1 text-xs whitespace-nowrap text-red-700 shadow-card"
+        >
           {error}
         </p>
       )}
-      {saving && <p className="mt-1 text-xs text-zinc-500">Saving title…</p>}
+      {saving && (
+        <p className="absolute top-full left-1.5 mt-1 text-xs text-muted">Saving title…</p>
+      )}
     </div>
   );
 }

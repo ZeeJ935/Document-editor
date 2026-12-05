@@ -5,13 +5,12 @@ import { useEffect } from "react";
 import { GuardedLink } from "@/components/GuardedLink";
 import { editorExtensions } from "@/lib/editor/extensions";
 import { useDocSession } from "./DocSession";
-import { SaveStatus } from "./SaveStatus";
 import { Toolbar } from "./Toolbar";
 
 type Props = { initialContent: JSONContent; canEdit: boolean };
 
 export function Editor({ initialContent, canEdit }: Props) {
-  const { status, schedule, flush, retry, leaving } = useDocSession();
+  const { status, schedule, flush, leaving } = useDocSession();
   const blocked = status.state === "blocked" ? status : null;
   // Declarative so Tiptap's option refresh on re-render keeps the attributes in sync.
   const readOnly = !canEdit || blocked !== null;
@@ -27,7 +26,7 @@ export function Editor({ initialContent, canEdit }: Props) {
     editorProps: {
       attributes: {
         class:
-          "prose prose-zinc dark:prose-invert max-w-none min-h-[60vh] px-1 py-4 focus:outline-none",
+          "prose prose-zinc doc-prose max-w-none min-h-[800px] focus:outline-none",
         role: "textbox",
         "aria-multiline": "true",
         "aria-label": readOnly ? "Document content (read-only)" : "Document content",
@@ -52,26 +51,23 @@ export function Editor({ initialContent, canEdit }: Props) {
   }, [editor, editable]);
 
   return (
-    <div className="mt-4">
+    <div className="flex flex-1 flex-col">
       {blocked && (
         <div
           role="alert"
-          className="mb-4 flex flex-wrap items-center justify-between gap-3 rounded-md border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-900 dark:border-red-900 dark:bg-red-950 dark:text-red-200"
+          className="flex flex-wrap items-center justify-center gap-3 border-b border-red-200 bg-red-50 px-6 py-2.5 text-red-800"
         >
           <span>{blocked.message} Your latest change wasn&apos;t saved.</span>
           {/* 404 means the doc is gone for this user; reloading would only show the 404 page. */}
           {blocked.reason === "no-access" ? (
-            <GuardedLink
-              href="/"
-              className="font-medium underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-red-600"
-            >
+            <GuardedLink href="/" className="rounded font-medium underline">
               Back to all documents
             </GuardedLink>
           ) : (
             <button
               type="button"
               onClick={() => window.location.reload()}
-              className="rounded px-2 py-1 font-medium underline hover:bg-red-100 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-red-600 dark:hover:bg-red-900"
+              className="rounded px-2 py-0.5 font-medium underline hover:bg-red-100"
             >
               Reload
             </button>
@@ -79,22 +75,25 @@ export function Editor({ initialContent, canEdit }: Props) {
         </div>
       )}
       {canEdit && !blocked && (
-        <div className="sticky top-0 z-10 flex min-h-11 flex-wrap items-center justify-between gap-2 border-y border-zinc-200 bg-white/95 py-1.5 backdrop-blur dark:border-zinc-800 dark:bg-zinc-950/95">
-          {editor ? <Toolbar editor={editor} /> : <span />}
-          <SaveStatus status={status} onRetry={retry} />
+        <div className="sticky top-14 z-10 flex h-11 items-center justify-center border-b border-border bg-surface/95 px-4 backdrop-blur max-md:justify-start max-md:overflow-x-auto">
+          {editor && <Toolbar editor={editor} />}
         </div>
       )}
-      {editor ? (
-        <EditorContent editor={editor} />
-      ) : (
-        <div className="mt-4 min-h-[60vh] space-y-3">
-          <span role="status" className="sr-only">
-            Loading editor…
-          </span>
-          <div className="h-4 w-2/3 animate-pulse rounded bg-zinc-100 dark:bg-zinc-800" />
-          <div className="h-4 w-1/2 animate-pulse rounded bg-zinc-100 dark:bg-zinc-800" />
+      <div className="flex-1 bg-canvas px-4 pt-8 pb-16 max-md:px-0 max-md:pt-0">
+        <div className="mx-auto min-h-[1000px] w-full max-w-[816px] border border-border bg-surface px-24 py-[72px] shadow-card max-lg:px-6 max-lg:py-8 max-md:min-h-[calc(100vh-7rem)] max-md:border-x-0 max-md:p-6">
+          {editor ? (
+            <EditorContent editor={editor} />
+          ) : (
+            <div className="space-y-3">
+              <span role="status" className="sr-only">
+                Loading editor…
+              </span>
+              <div className="h-4 w-2/3 animate-pulse rounded bg-canvas" />
+              <div className="h-4 w-1/2 animate-pulse rounded bg-canvas" />
+            </div>
+          )}
         </div>
-      )}
+      </div>
     </div>
   );
 }

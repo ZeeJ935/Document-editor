@@ -1,10 +1,14 @@
 "use client";
 
+import { Users, X } from "lucide-react";
+import { useRouter } from "next/navigation";
 import { useId, useRef, useState } from "react";
 import { z } from "zod";
 import { SHARE_ROLES, type ShareRole } from "@/lib/access";
 import { apiErrorMessage } from "@/lib/api-client";
 import { shareInputSchema } from "@/lib/validation";
+import { Avatar } from "./Avatar";
+import { buttonClass } from "./ui/button";
 
 const personSchema = z.object({ id: z.string(), name: z.string(), email: z.string() });
 const memberSchema = z.object({
@@ -37,11 +41,15 @@ async function send(
   }
 }
 
-export function ShareDialog({ docId }: { docId: string }) {
+export function ShareDialog({ docId, docTitle }: { docId: string; docTitle: string }) {
   const dialogRef = useRef<HTMLDialogElement>(null);
   const emailRef = useRef<HTMLInputElement>(null);
   // Only the latest load may write state, so a slow earlier response can't clobber a newer one.
   const loadSeq = useRef(0);
+  const router = useRouter();
+  // Set when a share/role/remove succeeds, so closing refreshes the page's access avatars.
+  const changed = useRef(false);
+  const pressedOnBackdrop = useRef(false);
   const [owner, setOwner] = useState<Person | null>(null);
   const [members, setMembers] = useState<Member[]>([]);
   const [users, setUsers] = useState<Person[]>([]);
@@ -171,6 +179,7 @@ export function ShareDialog({ docId }: { docId: string }) {
       if (saved.success) {
         applyLocally(saved.data);
         setRowError(saved.data.userId, null);
+        changed.current = true;
       }
       setEmail("");
     }
@@ -191,6 +200,8 @@ export function ShareDialog({ docId }: { docId: string }) {
     if ("error" in result) {
       rollback();
       setRowError(member.userId, result.error);
+    } else {
+      changed.current = true;
     }
     setRowBusy(member.userId, false);
   }
@@ -206,6 +217,8 @@ export function ShareDialog({ docId }: { docId: string }) {
     if ("error" in result) {
       setMembers((ms) => [...ms.filter((m) => m.userId !== member.userId), member].sort(byName));
       setRowError(member.userId, result.error);
+    } else {
+      changed.current = true;
     }
     setRowBusy(member.userId, false);
   }
@@ -213,116 +226,111 @@ export function ShareDialog({ docId }: { docId: string }) {
   const memberIds = new Set(members.map((m) => m.userId));
   const suggestions = users.filter((u) => u.id !== owner?.id && !memberIds.has(u.id));
 
-  const button =
-    "rounded-md px-3 py-1.5 text-sm font-medium focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-600 disabled:opacity-60 aria-disabled:opacity-60";
   const field =
-    "rounded-md border border-zinc-300 bg-white px-2 py-1.5 text-sm focus-visible:outline-2 focus-visible:outline-blue-600 disabled:opacity-60 dark:border-zinc-700 dark:bg-zinc-900";
+    "h-9 rounded-control border border-border-strong bg-surface px-2.5 text-sm transition-colors hover:border-border-hover disabled:opacity-60 aria-invalid:border-red-500";
 
   return (
     <>
-      <button
-        type="button"
-        onClick={open}
-        className={`${button} bg-blue-600 text-white hover:bg-blue-700`}
-      >
+      <button type="button" onClick={open} className={buttonClass("primary", "sm")}>
+        <Users aria-hidden className="size-4" />
         Share
       </button>
       <dialog
         ref={dialogRef}
         aria-labelledby={titleId}
-        className="m-auto w-full max-w-lg rounded-lg border border-zinc-200 bg-white p-0 text-zinc-900 shadow-xl backdrop:bg-black/40 dark:border-zinc-800 dark:bg-zinc-950 dark:text-zinc-100"
+        // A click on the backdrop lands on the <dialog> element itself.
+        onPointerDown={(e) => {
+          pressedOnBackdrop.current = e.target === e.currentTarget;
+        }}
+        onClick={(e) => {
+          if (e.target === e.currentTarget && pressedOnBackdrop.current) e.currentTarget.close();
+        }}
+        onClose={() => {
+          if (!changed.current) return;
+          changed.current = false;
+          router.refresh();
+        }}
+        className="fade-in m-auto w-[calc(100%-2rem)] max-w-[480px] rounded-card border border-border bg-surface p-0 text-fg shadow-dialog backdrop:bg-overlay"
       >
         <div className="p-5">
           <div className="flex items-start justify-between gap-4">
-            <h2 id={titleId} className="text-lg font-semibold">
-              Share this document
+            <h2 id={titleId} className="min-w-0 truncate text-base font-semibold">
+              Share “{docTitle}”
             </h2>
             <button
               type="button"
               aria-label="Close share dialog"
               onClick={() => dialogRef.current?.close()}
-              className="rounded px-2 py-0.5 text-lg leading-none text-zinc-500 hover:bg-zinc-100 focus-visible:outline-2 focus-visible:outline-blue-600 dark:hover:bg-zinc-800"
+              className={`${buttonClass("ghost", "icon")} -mt-1 -mr-1`}
             >
-              ×
+              <X aria-hidden className="size-4" />
             </button>
           </div>
 
           <form onSubmit={share} noValidate className="mt-4">
-            <div className="flex flex-wrap items-end gap-2">
-              <div className="flex min-w-48 flex-1 flex-col gap-1">
-                <label htmlFor={emailId} className="text-sm font-medium">
-                  Email
-                </label>
-                <input
-                  id={emailId}
-                  ref={emailRef}
-                  type="email"
-                  list={datalistId}
-                  value={email}
-                  onChange={(e) => setEmail(e.target.value)}
-                  placeholder="name@ajaia.test"
-                  autoComplete="off"
-                  aria-invalid={formError !== null}
-                  aria-describedby={formError ? `${hintId} ${formErrorId}` : hintId}
-                  className={field}
-                />
-                <datalist id={datalistId}>
-                  {suggestions.map((u) => (
-                    <option key={u.id} value={u.email}>
-                      {u.name}
-                    </option>
-                  ))}
-                </datalist>
-              </div>
-              <div className="flex flex-col gap-1">
-                <label htmlFor={roleId} className="text-sm font-medium">
-                  Role
-                </label>
-                <select
-                  id={roleId}
-                  value={role}
-                  onChange={(e) => setRole(e.target.value === "editor" ? "editor" : "viewer")}
-                  className={field}
-                >
-                  {SHARE_ROLES.map((r) => (
-                    <option key={r} value={r}>
-                      {ROLE_LABELS[r]}
-                    </option>
-                  ))}
-                </select>
-              </div>
+            <div className="flex gap-2">
+              <label htmlFor={emailId} className="sr-only">
+                Email
+              </label>
+              <input
+                id={emailId}
+                ref={emailRef}
+                type="email"
+                list={datalistId}
+                value={email}
+                onChange={(e) => setEmail(e.target.value)}
+                placeholder="Add people by email"
+                autoComplete="off"
+                aria-invalid={formError !== null}
+                aria-describedby={formError ? `${hintId} ${formErrorId}` : hintId}
+                className={`${field} min-w-0 flex-1`}
+              />
+              <datalist id={datalistId}>
+                {suggestions.map((u) => (
+                  <option key={u.id} value={u.email}>
+                    {u.name}
+                  </option>
+                ))}
+              </datalist>
+              <label htmlFor={roleId} className="sr-only">
+                Role
+              </label>
+              <select
+                id={roleId}
+                value={role}
+                onChange={(e) => setRole(e.target.value === "editor" ? "editor" : "viewer")}
+                className={field}
+              >
+                {SHARE_ROLES.map((r) => (
+                  <option key={r} value={r}>
+                    {ROLE_LABELS[r]}
+                  </option>
+                ))}
+              </select>
               <button
                 type="submit"
                 disabled={submitting || loading}
-                className={`${button} bg-blue-600 text-white hover:bg-blue-700`}
+                className={buttonClass("primary")}
               >
-                {submitting ? "Sharing…" : "Share"}
+                {submitting ? "Inviting…" : "Invite"}
               </button>
             </div>
-            <p id={hintId} className="mt-1 text-xs text-zinc-500 dark:text-zinc-400">
-              Only the demo accounts can be added (alice@, bob@ or carol@ajaia.test).
-            </p>
             {formError && (
-              <p
-                id={formErrorId}
-                role="alert"
-                className="mt-2 text-sm text-red-600 dark:text-red-400"
-              >
+              <p id={formErrorId} role="alert" className="mt-2 text-sm text-red-700">
                 {formError}
               </p>
             )}
           </form>
 
-          <h3 className="mt-6 text-sm font-medium">People with access</h3>
+          <h3 className="mt-6 text-xs font-semibold tracking-wide text-muted uppercase">
+            People with access
+          </h3>
           {/* Always mounted so screen readers announce the text when it changes. */}
-          <p role="status" className="mt-2 text-sm text-zinc-500 empty:hidden">
+          <p role="status" className="mt-2 text-sm text-muted empty:hidden">
             {loading ? "Loading…" : ""}
           </p>
           {loadError && (
-            <div
-              role="alert"
-              className="mt-2 flex items-center gap-2 text-sm text-red-600 dark:text-red-400"
-            >
+            <div role="alert" className="mt-2 flex items-center gap-2 text-sm text-red-700">
               {loadError}
               <button type="button" onClick={() => void load()} className="font-medium underline">
                 Retry
@@ -330,10 +338,10 @@ export function ShareDialog({ docId }: { docId: string }) {
             </div>
           )}
           {!loading && !loadError && owner && (
-            <ul className="mt-2 divide-y divide-zinc-200 dark:divide-zinc-800">
+            <ul className="mt-1">
               <li className="flex items-center justify-between gap-3 py-2">
                 <PersonLabel name={owner.name} email={owner.email} />
-                <span className="text-sm text-zinc-500 dark:text-zinc-400">Owner</span>
+                <span className="pr-1 text-sm text-muted">Owner</span>
               </li>
               {members.map((m) => {
                 const busy = busyRows.has(m.userId);
@@ -342,7 +350,7 @@ export function ShareDialog({ docId }: { docId: string }) {
                   <li key={m.userId} className="py-2">
                     <div className="flex items-center justify-between gap-3">
                       <PersonLabel name={m.name} email={m.email} />
-                      <div className="flex items-center gap-2">
+                      <div className="flex items-center gap-1">
                         <select
                           aria-label={`Role for ${m.name}`}
                           value={m.role}
@@ -351,7 +359,7 @@ export function ShareDialog({ docId }: { docId: string }) {
                           onChange={(e) =>
                             void changeRole(m, e.target.value === "editor" ? "editor" : "viewer")
                           }
-                          className={field}
+                          className={`${field} h-8 border-transparent hover:border-border-strong aria-disabled:opacity-60`}
                         >
                           {SHARE_ROLES.map((r) => (
                             <option key={r} value={r}>
@@ -364,14 +372,18 @@ export function ShareDialog({ docId }: { docId: string }) {
                           aria-label={`Remove ${m.name}`}
                           aria-disabled={busy}
                           onClick={() => void remove(m)}
-                          className={`${button} text-red-600 hover:bg-red-50 dark:text-red-400 dark:hover:bg-red-950`}
+                          className={`${buttonClass("ghost", "icon")} group relative hover:bg-red-50 hover:text-red-700`}
                         >
-                          Remove
+                          <X aria-hidden className="size-4" />
+                          {/* Right-aligned so it never overflows the dialog (which would add a scrollbar). */}
+                          <span aria-hidden className="tooltip right-0 left-auto translate-x-0">
+                            Remove access
+                          </span>
                         </button>
                       </div>
                     </div>
                     {error && (
-                      <p role="alert" className="mt-1 text-sm text-red-600 dark:text-red-400">
+                      <p role="alert" className="mt-1 text-sm text-red-700">
                         {error}
                       </p>
                     )}
@@ -381,10 +393,12 @@ export function ShareDialog({ docId }: { docId: string }) {
             </ul>
           )}
           {!loading && !loadError && owner && members.length === 0 && (
-            <p className="mt-1 text-sm text-zinc-500 dark:text-zinc-400">
-              Not shared with anyone yet.
-            </p>
+            <p className="mt-1 text-sm text-muted">Not shared with anyone yet.</p>
           )}
+
+          <p id={hintId} className="mt-5 border-t border-border pt-4 text-xs text-muted">
+            Demo workspace: only the demo accounts can be added (alice@, bob@ or carol@ajaia.test).
+          </p>
         </div>
       </dialog>
     </>
@@ -393,9 +407,12 @@ export function ShareDialog({ docId }: { docId: string }) {
 
 function PersonLabel({ name, email }: { name: string; email: string }) {
   return (
-    <span className="min-w-0">
-      <span className="block truncate text-sm font-medium">{name}</span>
-      <span className="block truncate text-xs text-zinc-500 dark:text-zinc-400">{email}</span>
+    <span className="flex min-w-0 items-center gap-3">
+      <Avatar name={name} size="sm" />
+      <span className="min-w-0">
+        <span className="block truncate text-sm font-medium">{name}</span>
+        <span className="block truncate text-xs text-muted">{email}</span>
+      </span>
     </span>
   );
 }
