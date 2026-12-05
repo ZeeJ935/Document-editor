@@ -12,6 +12,26 @@ export type ErrorCode =
 
 export type ApiError = { error: { code: ErrorCode; message: string; details?: unknown } };
 
+export class BadRequestError extends Error {}
+export class PayloadTooLargeError extends Error {}
+
+// Generous for rich-text JSON, well under Vercel's 4.5 MB function body limit.
+const MAX_JSON_BYTES = 1024 * 1024;
+
+// Empty body → {} so optional-body endpoints (create) work; malformed JSON → 400, not a 500.
+export async function readJson(req: Request): Promise<unknown> {
+  const text = await req.text();
+  if (Buffer.byteLength(text) > MAX_JSON_BYTES) {
+    throw new PayloadTooLargeError("Document is too large to save (max 1 MB)");
+  }
+  if (!text.trim()) return {};
+  try {
+    return JSON.parse(text);
+  } catch {
+    throw new BadRequestError("Request body must be valid JSON");
+  }
+}
+
 export function jsonError(
   code: ErrorCode,
   message: string,
@@ -36,7 +56,15 @@ export function handle<Args extends unknown[]>(
       return await fn(...args);
     } catch (err) {
       if (err instanceof ZodError) {
-        return jsonError("VALIDATION_ERROR", "Invalid request", 400, err.issues);
+        // First issue's message is human-readable ("Title cannot be empty"); full list in details.
+        const message = err.issues[0]?.message ?? "Invalid request";
+        return jsonError("VALIDATION_ERROR", message, 400, err.issues);
+      }
+      if (err instanceof BadRequestError) {
+        return jsonError("VALIDATION_ERROR", err.message, 400);
+      }
+      if (err instanceof PayloadTooLargeError) {
+        return jsonError("PAYLOAD_TOO_LARGE", err.message, 413);
       }
       if (err instanceof UnauthenticatedError) {
         return jsonError("UNAUTHENTICATED", err.message, 401);
