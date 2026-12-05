@@ -30,6 +30,10 @@ export function SaveStatus({ status, onRetry }: { status: Status; onRetry: () =>
         </span>
       );
       break;
+    case "blocked":
+      // Explained by the banner above the editor; no Retry, since retrying can't succeed.
+      content = <span className="text-red-600 dark:text-red-400">Not saved</span>;
+      break;
     case "error":
       content = (
         <span

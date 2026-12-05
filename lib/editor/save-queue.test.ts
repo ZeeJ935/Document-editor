@@ -142,4 +142,90 @@ describe("createSaveQueue", () => {
     queue.schedule("b");
     expect(statuses.at(-1)).toBe("saving");
   });
+
+  describe("fatal failures (access changed)", () => {
+    it("stops for good: no resend on later edits, nothing reported as unsaved", async () => {
+      const { queue, send, calls, statuses } = setup();
+      queue.schedule("edit");
+      queue.flush();
+      calls[0].resolve({ ok: false, blocked: "view-only", message: "view-only" });
+      await settle();
+      expect(statuses.at(-1)).toBe("blocked");
+
+      queue.schedule("another keystroke");
+      await vi.advanceTimersByTimeAsync(5000);
+      queue.flush();
+      queue.retry();
+      expect(send).toHaveBeenCalledTimes(1);
+      expect(queue.hasUnsavedChanges()).toBe(false);
+      expect(statuses.at(-1)).toBe("blocked");
+    });
+
+    it("drops an edit made while the rejected save was in flight", async () => {
+      const { queue, send, calls } = setup();
+      queue.schedule("a");
+      queue.flush();
+      queue.schedule("ab");
+      calls[0].resolve({ ok: false, blocked: "no-access", message: "removed" });
+      await vi.advanceTimersByTimeAsync(5000);
+      expect(send).toHaveBeenCalledTimes(1);
+    });
+  });
+
+  describe("saveNow", () => {
+    it("resolves 'saved' immediately when nothing is pending", async () => {
+      const { queue, send } = setup();
+      await expect(queue.saveNow()).resolves.toBe("saved");
+      expect(send).not.toHaveBeenCalled();
+    });
+
+    it("flushes the debounced edit and resolves 'saved' once it is stored", async () => {
+      const { queue, calls } = setup();
+      queue.schedule("draft");
+      const done = queue.saveNow();
+      expect(calls).toHaveLength(1);
+      calls[0].resolve({ ok: true });
+      await expect(done).resolves.toBe("saved");
+    });
+
+    it("waits for an edit made during the in-flight save too", async () => {
+      const { queue, calls } = setup();
+      queue.schedule("v1");
+      queue.flush();
+      queue.schedule("v2");
+      const done = queue.saveNow();
+      calls[0].resolve({ ok: true });
+      await settle();
+      expect(calls[1].content).toBe("v2");
+      calls[1].resolve({ ok: true });
+      await expect(done).resolves.toBe("saved");
+    });
+
+    it("resolves 'failed' when the save errors and keeps the edit", async () => {
+      const { queue, calls } = setup();
+      queue.schedule("draft");
+      const done = queue.saveNow();
+      calls[0].resolve({ ok: false, message: "Server down" });
+      await expect(done).resolves.toBe("failed");
+      expect(queue.hasUnsavedChanges()).toBe(true);
+    });
+
+    it("resolves 'blocked' on a fatal failure and afterwards", async () => {
+      const { queue, calls } = setup();
+      queue.schedule("draft");
+      const done = queue.saveNow();
+      calls[0].resolve({ ok: false, blocked: "no-access", message: "removed" });
+      await expect(done).resolves.toBe("blocked");
+      await expect(queue.saveNow()).resolves.toBe("blocked");
+    });
+  });
+
+  it("dispose() settles a pending saveNow() so nothing waits forever", async () => {
+    const { queue } = setup();
+    queue.schedule("draft");
+    queue.flush();
+    const done = queue.saveNow();
+    queue.dispose();
+    await expect(done).resolves.toBe("failed");
+  });
 });

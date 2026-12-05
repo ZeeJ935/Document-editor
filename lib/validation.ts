@@ -45,3 +45,8 @@ export const shareInputSchema = z.object({
     .pipe(z.email({ message: "Enter a valid email address" })),
   role: z.enum(SHARE_ROLES, { message: "Role must be viewer or editor" }),
 });
+
+export const shareParamSchema = z.object({
+  id: z.uuid({ message: "Invalid document id" }),
+  userId: z.uuid({ message: "Invalid user id" }),
+});

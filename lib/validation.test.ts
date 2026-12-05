@@ -1,5 +1,11 @@
 import { describe, expect, it } from "vitest";
-import { idParamSchema, shareInputSchema, titleSchema, updateDocumentSchema } from "./validation";
+import {
+  idParamSchema,
+  shareInputSchema,
+  shareParamSchema,
+  titleSchema,
+  updateDocumentSchema,
+} from "./validation";
 
 describe("titleSchema", () => {
   it("trims whitespace", () => {
@@ -66,6 +72,40 @@ describe("shareInputSchema", () => {
     expect(shareInputSchema.safeParse({ email: "bob@ajaia.test", role: "owner" }).success).toBe(
       false,
     );
+  });
+});
+
+describe("shareInputSchema roles and required fields", () => {
+  it("accepts viewer and editor", () => {
+    for (const role of ["viewer", "editor"]) {
+      expect(shareInputSchema.safeParse({ email: "carol@ajaia.test", role }).success).toBe(true);
+    }
+  });
+
+  it("rejects a differently-cased role with a readable message", () => {
+    const result = shareInputSchema.safeParse({ email: "carol@ajaia.test", role: "Editor" });
+    expect(result.success).toBe(false);
+    expect(result.error?.issues[0]?.message).toBe("Role must be viewer or editor");
+  });
+
+  it("rejects missing email or role", () => {
+    expect(shareInputSchema.safeParse({ role: "viewer" }).success).toBe(false);
+    expect(shareInputSchema.safeParse({ email: "carol@ajaia.test" }).success).toBe(false);
+    expect(shareInputSchema.safeParse({ email: "   ", role: "viewer" }).success).toBe(false);
+  });
+});
+
+describe("shareParamSchema", () => {
+  const id = "3f2b6a8e-1c4d-4e5f-9a7b-2c3d4e5f6a7b";
+
+  it("accepts a document id and user id", () => {
+    expect(shareParamSchema.safeParse({ id, userId: id }).success).toBe(true);
+  });
+
+  it("rejects a non-uuid user id", () => {
+    const result = shareParamSchema.safeParse({ id, userId: "bob" });
+    expect(result.success).toBe(false);
+    expect(result.error?.issues[0]?.message).toBe("Invalid user id");
   });
 });
 

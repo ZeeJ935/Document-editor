@@ -6,9 +6,16 @@ export type SaveStatus =
   | { state: "pending" }
   | { state: "saving" }
   | { state: "saved"; savedAt: Date }
-  | { state: "error"; message: string };
+  | { state: "error"; message: string }
+  // Terminal: the server says this user can no longer save (access changed, signed out).
+  | { state: "blocked"; message: string; reason: BlockReason };
 
-export type SendResult = { ok: true } | { ok: false; message: string };
+export type BlockReason = "signed-out" | "view-only" | "no-access";
+
+/** A `blocked` failure can never succeed by retrying, so the queue stops instead of looping. */
+export type SendResult = { ok: true } | { ok: false; message: string; blocked?: BlockReason };
+
+export type SaveOutcome = "saved" | "failed" | "blocked";
 
 export type SaveQueue<T> = {
   /** Record an edit; it is sent after `delayMs` of quiet. */
@@ -16,6 +23,8 @@ export type SaveQueue<T> = {
   /** Send the pending edit now (blur, retry, leaving the page). */
   flush: () => void;
   retry: () => void;
+  /** Flush and resolve once nothing is pending or in flight (or the save failed). */
+  saveNow: () => Promise<SaveOutcome>;
   hasUnsavedChanges: () => boolean;
   dispose: () => void;
 };
@@ -32,14 +41,22 @@ export function createSaveQueue<T>({
   let timer: ReturnType<typeof setTimeout> | null = null;
   let pending: { content: T } | null = null;
   let inFlight = false;
+  let blocked = false;
+  let waiters: ((outcome: SaveOutcome) => void)[] = [];
 
   function clearTimer() {
     if (timer !== null) clearTimeout(timer);
     timer = null;
   }
 
+  function settle(outcome: SaveOutcome) {
+    const toResolve = waiters;
+    waiters = [];
+    for (const resolve of toResolve) resolve(outcome);
+  }
+
   async function run() {
-    if (!pending) return;
+    if (!pending || blocked) return;
     const { content } = pending;
     pending = null;
     inFlight = true;
@@ -53,14 +70,25 @@ export function createSaveQueue<T>({
     }
     inFlight = false;
 
+    if (!result.ok && result.blocked) {
+      // Nothing typed from here on can be saved; drop it rather than retrying on every keystroke.
+      blocked = true;
+      pending = null;
+      clearTimer();
+      onStatus({ state: "blocked", message: result.message, reason: result.blocked });
+      settle("blocked");
+      return;
+    }
     if (!result.ok) {
       // Keep the failed content unless a newer edit already superseded it.
       pending ??= { content };
       onStatus({ state: "error", message: result.message });
+      settle("failed");
       return;
     }
     if (!pending) {
       onStatus({ state: "saved", savedAt: new Date() });
+      settle("saved");
     } else if (timer === null) {
       // An edit arrived mid-save and its debounce already elapsed (or a flush was requested).
       void run();
@@ -76,6 +104,7 @@ export function createSaveQueue<T>({
 
   return {
     schedule(content) {
+      if (blocked) return;
       pending = { content };
       clearTimer();
       timer = setTimeout(flush, delayMs);
@@ -84,7 +113,18 @@ export function createSaveQueue<T>({
     },
     flush,
     retry: flush,
-    hasUnsavedChanges: () => pending !== null || inFlight,
-    dispose: clearTimer,
+    saveNow() {
+      if (blocked) return Promise.resolve("blocked");
+      if (!pending && !inFlight) return Promise.resolve("saved");
+      const done = new Promise<SaveOutcome>((resolve) => waiters.push(resolve));
+      flush();
+      return done;
+    },
+    hasUnsavedChanges: () => !blocked && (pending !== null || inFlight),
+    dispose() {
+      clearTimer();
+      // Nobody is left to wait for an unmounted editor's save; don't leave promises hanging.
+      settle("failed");
+    },
   };
 }
