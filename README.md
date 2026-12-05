@@ -2,7 +2,7 @@
 
 A lightweight, Google-Docs-inspired document editor: rich-text editing with autosave, owner → user sharing with Viewer/Editor roles, and `.txt` / `.md` / `.docx` import. Built with Next.js 16, Tiptap v3 and Drizzle on Neon Postgres.
 
-**Live:** `<LIVE_URL>` · **Source:** https://github.com/ZeeJ935/Document-editor
+**Live:** `https://document-editor-olive.vercel.app/` · **Source:** https://github.com/ZeeJ935/Document-editor
 
 ## Demo accounts
 
