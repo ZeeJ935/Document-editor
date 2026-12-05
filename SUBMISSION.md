@@ -2,9 +2,9 @@
 
 ## Links
 
-- **Live app:** `<LIVE_URL>` (sign in as any demo account; see README → Demo accounts)
+- **Live app:** https://document-editor-olive.vercel.app/ (sign in as any demo account; see README → Demo accounts)
 - **GitHub:** https://github.com/ZeeJ935/Document-editor
-- **Video walkthrough:** see `VIDEO_URL.txt`
+- **Video walkthrough:** https://drive.google.com/file/d/18ri1WTN2x38UGakCvN4DVaAPHaJFFaus/view?usp=sharing (also in `VIDEO_URL.txt`)
 
 ## Google Drive folder contents
 
