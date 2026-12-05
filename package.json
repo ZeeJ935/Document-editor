@@ -13,7 +13,8 @@
     "db:generate": "drizzle-kit generate",
     "db:migrate": "drizzle-kit migrate",
     "db:seed": "tsx scripts/seed.ts",
-    "db:reset-demo": "tsx scripts/reset-demo.ts"
+    "db:reset-demo": "tsx scripts/reset-demo.ts",
+    "package:submission": "git archive -o ajaia-docs-source.zip HEAD"
   },
   "dependencies": {
     "@neondatabase/serverless": "^1.2.2",

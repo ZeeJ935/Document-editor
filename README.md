@@ -1,4 +1,82 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# Ajaia Docs
+
+A lightweight, Google-Docs-inspired document editor: rich-text editing with autosave, owner → user sharing with Viewer/Editor roles, and `.txt` / `.md` / `.docx` import. Built with Next.js 16, Tiptap v3 and Drizzle on Neon Postgres.
+
+**Live:** `<LIVE_URL>` · **Source:** https://github.com/ZeeJ935/Document-editor
+
+## Demo accounts
+
+Sign-in is simulated: pick an account on the sign-in screen, no password needed.
+
+| Name         | Email            | Seeded state                                                   |
+| ------------ | ---------------- | -------------------------------------------------------------- |
+| Alice Owner  | alice@ajaia.test | Owns "Q1 Roadmap" (shared with Bob as Editor, Carol as Viewer) |
+| Bob Editor   | bob@ajaia.test   | Owns "Meeting notes"; edits "Q1 Roadmap"                       |
+| Carol Viewer | carol@ajaia.test | Owns nothing; can only view "Q1 Roadmap"                       |
+
+![Editor as the owner](screenshots/03-editor-owner.png)
+
+## Try it in 60 seconds
+
+Use two browser windows (a normal and a private one) so two people can be signed in at once.
+
+1. **Alice:** sign in as **Alice Owner**, click **New document**, type a title and press Enter.
+2. Type a few lines. Make one **bold**, turn one into **Heading 2**, and turn two into a **Bulleted list**. The pill in the top bar shows **Saved**.
+3. Click **Share**, choose `bob@ajaia.test`, set the role to **Editor**, click **Invite**.
+4. **Bob** (second window): sign in as **Bob Editor**. Open the **Shared with me** tab and the document (it has an **Editor** badge), then type something. Refresh, and the edit is still there. Bob can't rename or share it.
+5. **Carol:** in Bob's window use the avatar menu → **Switch user** → **Carol Viewer**. Open "Q1 Roadmap": an amber view-only bar, no toolbar, typing does nothing.
+6. **Alice:** back on the dashboard, click **Import file** and pick [samples/sample.docx](samples/sample.docx). It opens as a new document with headings, lists, bold, italic and underline.
+
+## Screenshots
+
+|                                                                                            |                                                                                     |
+| ------------------------------------------------------------------------------------------ | ----------------------------------------------------------------------------------- |
+| ![Sign in](screenshots/01-login.png) Sign in as a seeded user                              | ![Dashboard](screenshots/02-dashboard.png) Dashboard: My documents / Shared with me |
+| ![Owner editor](screenshots/03-editor-owner.png) Owner: toolbar, save pill, access avatars | ![Viewer](screenshots/04-editor-viewer.png) Viewer: read-only, no toolbar           |
+| ![Share dialog](screenshots/05-share-dialog.png) Share dialog: invite, change role, remove | ![Import](screenshots/06-import.png) Import: an unsupported file is rejected with a clear toast           |
+
+## Features
+
+- **Documents:** create, rename (owner, 1–200 chars), delete (owner, with a confirm dialog).
+- **Rich text:** bold, italic, underline, H1–H3, bulleted and numbered lists, undo/redo, keyboard shortcuts. Toolbar buttons show their active state.
+- **Autosave:** about 800 ms after you stop typing, with one request in flight at a time. The save pill shows Saving… / Saved / error with **Retry**. Leaving the editor (back link, logo, Switch user) saves first and asks before discarding an unsaved edit.
+- **Sharing:** the owner invites a seeded user by email as **Viewer** or **Editor**, changes the role, or removes access.
+- **Dashboard:** **My documents** and **Shared with me** tabs; shared rows show the owner and a role badge.
+- **Server-side access control:** every API route checks the session, validates input with zod, then checks the role. Viewers get 403 on writes; non-members get 404. A tab whose access was revoked locks the editor and explains why.
+- **Import:** `.txt`, `.md` and `.docx` become new documents owned by the uploader.
+- **Content validation:** saved and imported content is checked against the editor's own schema, so unknown nodes and marks are rejected.
+
+## Quick start
+
+Requires Node 24 and a Postgres database (Neon free tier works).
+
+```bash
+git clone https://github.com/ZeeJ935/Document-editor.git ajaia-docs
+cd ajaia-docs
+npm ci
+cp .env.example .env.local   # then fill in DATABASE_URL and SESSION_SECRET
+npm run db:migrate
+npm run db:seed              # 3 users, 2 documents, 2 shares (idempotent)
+npm run dev                  # http://localhost:3000
+```
+
+`SESSION_SECRET` must be 64 hex characters: `node -e "console.log(require('crypto').randomBytes(32).toString('hex'))"`. The tests need no database or env vars.
+
+## Scripts
+
+| Script                       | What it does                                                    |
+| ---------------------------- | --------------------------------------------------------------- |
+| `npm run dev`                | Dev server                                                      |
+| `npm run build` / `start`    | Production build / serve it                                     |
+| `npm run lint`               | ESLint                                                          |
+| `npm run typecheck`          | `next typegen && tsc --noEmit`                                  |
+| `npm test`                   | Vitest (103 tests)                                              |
+| `npm run verify`             | lint + typecheck + tests (the gate before every commit)         |
+| `npm run db:generate`        | Generate a Drizzle migration from `lib/db/schema.ts`            |
+| `npm run db:migrate`         | Apply migrations                                                |
+| `npm run db:seed`            | Seed demo users, documents and shares (idempotent)              |
+| `npm run db:reset-demo`      | Delete all documents/shares and re-seed (asks for confirmation) |
+| `npm run package:submission` | `git archive` the committed files into `ajaia-docs-source.zip`  |
 
 ## Importing files
 
@@ -6,8 +84,9 @@ Use **Import file** on the dashboard to turn a file into a new, editable documen
 
 - **Supported:** `.txt`, `.md` (or `.markdown`) and `.docx`, up to 2 MB.
 - Headings, lists and basic formatting are kept; images and tables are not.
-- `.txt`: blank lines separate paragraphs; a single line break stays a line break. Any markup in the file is kept as literal text.
+- `.txt`: blank lines separate paragraphs; a single line break stays a line break. Any markup in the file is kept as literal text. UTF-8 and UTF-16 (with BOM) are accepted.
 - The document title is the file name without its extension.
+- The converted document must fit the 1 MB save limit, so a very large text file can be rejected even under 2 MB.
 - Anything else (e.g. `.pdf`) is rejected with "Unsupported file type", larger files with a size error, and a file renamed to `.docx` that isn't a real Word file with "This file isn't a valid .docx document."
 
 Try it with the samples:
@@ -92,37 +171,24 @@ Run this on the live URL (PLAN.md §7b). Start from clean data: run `npm run db:
 - Light theme only (no dark mode).
 - The PATCH rule (title needs owner, content needs editor) is tested at the access-matrix level, not with a route-level test.
 
-## Getting Started
+**Out of scope (by design):** real-time co-editing (CRDT/Yjs), presence cursors, comments/suggestions, version history, real authentication/OAuth, images/tables in documents, PDF import, folders, search, mobile-optimised layout. Markdown export and "last edited by" on dashboard rows were planned stretch items and were not built.
 
-First, run the development server:
+## Tech stack
 
-```bash
-npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
-```
+| Layer      | Choice                                                                                |
+| ---------- | ------------------------------------------------------------------------------------- |
+| Framework  | Next.js 16.5 (App Router, Node runtime for all routes), React 19, TypeScript strict   |
+| UI         | Tailwind CSS v4 + `@tailwindcss/typography`, lucide-react icons, sonner toasts        |
+| Editor     | Tiptap v3.35 (StarterKit, shared extension list for client and server)                |
+| Data       | Drizzle ORM 0.45 + drizzle-kit, `@neondatabase/serverless` (neon-http), Neon Postgres |
+| Import     | mammoth (.docx), marked (.md), `@tiptap/html` `generateJSON` + happy-dom              |
+| Validation | zod 4                                                                                 |
+| Tests      | Vitest 5                                                                              |
+| Hosting    | Vercel                                                                                |
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+## More docs
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
-
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
-
-## Learn More
-
-To learn more about Next.js, take a look at the following resources:
-
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
-
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
-
-## Deploy on Vercel
-
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
-
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+- [ARCHITECTURE.md](ARCHITECTURE.md): diagram, data model, access model, decisions and trade-offs
+- [AI_WORKFLOW.md](AI_WORKFLOW.md): how AI was used, what was changed or rejected, how it was verified
+- [SUBMISSION.md](SUBMISSION.md): what's included, what works, what's not done
+- [PLAN.md](PLAN.md): the build plan and decisions log · [AI_LOG.md](AI_LOG.md): per-phase AI log

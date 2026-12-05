@@ -87,3 +87,11 @@ Tools: Claude Code (Opus for planning/review, Sonnet for QA subagent), Claude ch
 - **Changed / rejected:** AI ran only the abort path (answered "no", host masked in its own output); the user ran the real reset. The `vercel env ls production` positional form is deprecated in CLI 68 → README uses `--environment production`. `SESSION_SECRET` is Production-only, so Preview deployments would fail sign-in; noted, not changed (previews unused). No production-only fixes were needed.
 - **Verified by:** verify green; the user confirmed env vars via `vercel env ls`, ran `db:reset-demo` (deleted 2 docs/2 shares, re-seeded 3 users/2 docs/2 shares), and ran the full §7b checklist on the live URL: 100% pass.
 - **Time saved (est.):** ~20 min
+
+### Phase 8 — Submission docs — 12:36
+- **Asked AI to:** write README, ARCHITECTURE, AI_WORKFLOW, SUBMISSION and VIDEO_URL.txt from the code and this log, without claiming anything that isn't built; add `npm run package:submission`; re-shoot the dashboard screenshot.
+- **AI produced:** rewritten README (live URL placeholder, demo accounts, "Try it in 60 seconds", screenshot table; the import, deploy, test-plan and limitations sections kept), the 4 new docs, `git archive` zip script (+ `.gitignore`), `screenshots/02-dashboard.png` at 1440×900.
+- **Kept:** live URL and video left as placeholders (user's choice); `.env.example` and `.claude/` stay in the zip.
+- **Changed / rejected:** a claim check against the code caught 2 errors in the drafts: "the queue retries transient errors" (it's a manual Retry button) and the 06 screenshot caption ("import result", but it shows the .pdf rejection toast). Both corrected. Stretch S1/S2 are listed as not built; role-based sharing is listed as the implemented stretch. Hid the Next.js dev badge before the screenshot.
+- **Verified by:** `npm run verify` (103 tests); `package:submission` zip listed: no node_modules/.next/.git, `.env.example` the only `.env*` file; screenshot viewed.
+- **Time saved (est.):** ~40 min

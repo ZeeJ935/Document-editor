@@ -44,3 +44,6 @@ next-env.d.ts
 
 # Playwright MCP snapshots
 .playwright-mcp/
+
+# submission zip (npm run package:submission)
+ajaia-docs-source.zip
