@@ -23,3 +23,11 @@ Tools: Claude Code (Opus for planning/review, Sonnet for QA subagent), Claude ch
 - **Changed / rejected:** Scaffold had `cacheComponents: true` + `partialPrefetching: true` → removed both (installed docs say partialPrefetching throws without cacheComponents). Dev install hit ERESOLVE (vitest 5 needs `@types/node` ≥22) → bumped to ^24 instead of `--legacy-peer-deps`. Plain `tsc --noEmit` failed on Next's generated `LayoutProps` global → typecheck script is now `next typegen && tsc --noEmit`.
 - **Verified by:** `npm run verify` green (lint, typecheck, 1 test), `npm run build` green; checked versions in package.json and the Next config docs in node_modules.
 - **Time saved (est.):** ~20 min
+
+### Phase 1 — Data layer, seed & mock auth — 10:50
+- **Asked AI to:** build Drizzle schema + migration, neon-http client, shared Tiptap extensions, idempotent seed, HMAC session cookie, http/access helpers with tests, /login and header switcher.
+- **AI produced:** lib/db/*, drizzle/0000 migration, lib/auth/{token,session,actions,errors}.ts, lib/{access,http,users,validation}.ts, scripts/seed.ts, app/login, components/{Header,Avatar}; 29 tests (20-cell access matrix + getRole + token tamper cases).
+- **Kept:** schema/migration as specified; pure sign/verify split out of session.ts so tamper resistance is unit-tested; seed loads `.env.local` via a first-import module (tsx doesn't load it).
+- **Changed / rejected:** Checked installed APIs first (Tiptap `generateJSON` lives at `@tiptap/html/server`, drizzle 0.45 object-form `primaryKey`). Moved `SHARE_ROLES` into access.ts to avoid a duplicate type, schema imports it relatively (drizzle-kit can't resolve `@/`). Reviewer findings fixed: `.gitignore` re-ignored `.env.example` (Vercel CLI appended `.env*`), added `server-only` + React `cache()` on getCurrentUser, PLAN §8 doc count corrected to 2. Rejected reviewer "critical" (tests failing) — not reproducible, 29/29 pass repeatedly. Deferred server-side token expiry (no mock-auth polish; README limitation).
+- **Verified by:** verify + build green; migrate applied; seed run twice → exactly 3 users / 2 docs / 2 shares; Playwright: signed in as Alice/Bob/Carol and switched; cookie httpOnly; forged/garbage cookie → 307 to /login. Fail-fast caught a too-short SESSION_SECRET in .env.local (user fixed).
+- **Time saved (est.):** ~30 min

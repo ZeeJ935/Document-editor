@@ -198,18 +198,18 @@ Import: .txt works · .md works · .docx works IF shipped · unsupported type re
 
 ## 8. Phases, budget & acceptance criteria
 
-| Phase                    | Budget   | Output                                                                               | Accept when                                                                                                |
-| ------------------------ | -------- | ------------------------------------------------------------------------------------ | ---------------------------------------------------------------------------------------------------------- |
-| P0 Setup                 | 25 min   | Scaffold, deps, agent config, Neon via Vercel, **empty app deployed**                | Live URL shows Next page; `npm run verify` passes                                                          |
-| P1 Data + auth           | 30 min   | Schema, migration, seed (3 users + 3 docs incl. 1 shared), session, /login, switcher | Can sign in as each user; seed idempotent                                                                  |
-| P2 Documents + dashboard | 35 min   | CRUD API, dashboard tabs, create/rename/delete                                       | Create → appears in My documents; shared doc appears for recipient                                         |
-| P3 Editor                | 50 min   | Tiptap editor, toolbar, autosave, viewer read-only                                   | Formatting persists after refresh; viewer cannot edit (UI + API 403)                                       |
-| P4 Sharing               | 35 min   | Shares API + dialog, role change, revoke                                             | Alice shares → Bob sees it in Shared with me with role; revoke removes it                                  |
-| P5 Import                | 30 min   | /api/import + UI                                                                     | .txt/.md/.docx become formatted docs; bad files show clear errors                                          |
-| P6 Tests + hardening     | 30 min   | Vitest suite, error handling pass, empty/loading states                              | `npm run verify` + build green; qa-verifier unhappy paths PASS (reviewer findings fixed, but not the gate) |
-| P7 Deploy + prod QA      | 20 min   | Migrations + seed on prod                                                            | **§7b Live production check passes 100%**                                                                  |
-| P8 Docs + submission     | 45 min   | README, ARCHITECTURE, AI_WORKFLOW, SUBMISSION, VIDEO_URL.txt, screenshots            | All deliverables present; video recorded                                                                   |
-| Stretch                  | ≤ 20 min | S1 Markdown export                                                                   | Only if P7 passed                                                                                          |
+| Phase                    | Budget   | Output                                                                                        | Accept when                                                                                                |
+| ------------------------ | -------- | --------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------- |
+| P0 Setup                 | 25 min   | Scaffold, deps, agent config, Neon via Vercel, **empty app deployed**                         | Live URL shows Next page; `npm run verify` passes                                                          |
+| P1 Data + auth           | 30 min   | Schema, migration, seed (3 users + 2 docs incl. 1 shared (per §9)), session, /login, switcher | Can sign in as each user; seed idempotent                                                                  |
+| P2 Documents + dashboard | 35 min   | CRUD API, dashboard tabs, create/rename/delete                                                | Create → appears in My documents; shared doc appears for recipient                                         |
+| P3 Editor                | 50 min   | Tiptap editor, toolbar, autosave, viewer read-only                                            | Formatting persists after refresh; viewer cannot edit (UI + API 403)                                       |
+| P4 Sharing               | 35 min   | Shares API + dialog, role change, revoke                                                      | Alice shares → Bob sees it in Shared with me with role; revoke removes it                                  |
+| P5 Import                | 30 min   | /api/import + UI                                                                              | .txt/.md/.docx become formatted docs; bad files show clear errors                                          |
+| P6 Tests + hardening     | 30 min   | Vitest suite, error handling pass, empty/loading states                                       | `npm run verify` + build green; qa-verifier unhappy paths PASS (reviewer findings fixed, but not the gate) |
+| P7 Deploy + prod QA      | 20 min   | Migrations + seed on prod                                                                     | **§7b Live production check passes 100%**                                                                  |
+| P8 Docs + submission     | 45 min   | README, ARCHITECTURE, AI_WORKFLOW, SUBMISSION, VIDEO_URL.txt, screenshots                     | All deliverables present; video recorded                                                                   |
+| Stretch                  | ≤ 20 min | S1 Markdown export                                                                            | Only if P7 passed                                                                                          |
 
 **Hard rule:** at the 3h45m mark, stop feature work and go to P7/P8.
 
@@ -263,3 +263,5 @@ Import: .txt works · .md works · .docx works IF shipped · unsupported type re
 | P0   | Disabled `cacheComponents` (and `partialPrefetching`, which requires it per Next 16.5 docs) that create-next-app enabled | Pages read a session cookie on every request; simpler to keep them dynamic for this scope         |
 | P0   | Bumped `@types/node` ^20 → ^24                                                                                           | vitest 5 peer-requires `@types/node` ^22 or ≥24; matches local Node 24                            |
 | P0   | `typecheck` script = `next typegen && tsc --noEmit`                                                                      | Next 16 route types (`LayoutProps`) only exist after typegen; plain tsc fails on a fresh checkout |
+| P1   | §8 P1 seed count corrected to 2 docs                                                                                     | §9 + Phase 1 prompt define only "Q1 Roadmap" and "Meeting notes"; Carol owns nothing initially    |
+| P1   | Session token has no server-side expiry (cookie maxAge only)                                                             | Mock auth — not polishing per §0; listed as a known limitation for README                         |
